@@ -622,6 +622,15 @@ public final class DocumentDelegater extends BusinessDelegater {
     }
 //s.oh$
 
+    /**
+     * サーバー経由でローカル LLM にカルテを要約させる。
+     * @param pid 患者ID
+     * @return 要約文
+     */
+    public String getAISummary(String pid) throws Exception {
+        return getEasyText("/ai/summary/" + pid, String.class);
+    }
+
     //-------------------------------------------------------------------------
     
     public List getAppoinmentList(ModuleSearchSpec spec) throws Exception {
