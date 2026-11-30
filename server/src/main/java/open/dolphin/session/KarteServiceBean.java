@@ -1219,7 +1219,11 @@ public class KarteServiceBean {
                           .setParameter(FPID, update.getFacilityPatId())
                           .getSingleResult();
                 if(current != null) {
+                    // 既存のサマリーがある場合は更新する（persist すると detached entity エラーになる）
                     update.setId(current.getId());
+                    em.merge(update);
+                    Logger.getLogger("open.dolphin").info("Update FreeDocument");
+                    return 1;
                 }
             }catch(NoResultException ex) {
                 Logger.getLogger("open.dolphin").warning("FreeDocument NoResultException");
