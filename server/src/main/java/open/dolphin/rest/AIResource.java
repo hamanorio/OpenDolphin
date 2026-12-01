@@ -9,7 +9,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.inject.Inject;
 import javax.servlet.http.HttpServletRequest;
+import javax.ws.rs.Consumes;
 import javax.ws.rs.GET;
+import javax.ws.rs.POST;
+import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
@@ -18,10 +21,11 @@ import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import open.dolphin.ai.OllamaClient;
+import open.dolphin.ai.SoapDraftStore;
 import open.dolphin.session.AISummaryServiceBean;
 
 /**
- * ローカル LLM（Ollama）によるカルテ要約。
+ * ローカル LLM（Ollama）によるカルテ要約と、診察音声アプリ（medical_scribe）からの SOAP 下書きの受け渡し。
  *
  * custom.properties:
  *   ai.ollama.url      既定 http://host.docker.internal:11434
@@ -88,6 +92,39 @@ public class AIResource extends AbstractResource {
             Logger.getLogger("open.dolphin").log(Level.WARNING, "AI summary failed", e);
             throw error(Response.Status.BAD_GATEWAY, "ローカル LLM に接続できませんでした: " + e.getMessage());
         }
+    }
+
+    private static final int MAX_DRAFT_CHARS = 20000;
+
+    /**
+     * medical_scribe から SOAP 下書きを受け取り、カルテに取り込まれるまで預かる。
+     * 同じ患者の前の下書きは置き換える。
+     */
+    @PUT
+    @Path("/soapdraft/{pid}")
+    @Consumes(MediaType.TEXT_PLAIN)
+    @Produces(MediaType.TEXT_PLAIN + ";charset=UTF-8")
+    public String putSoapDraft(@Context HttpServletRequest servletReq, @PathParam("pid") String pid, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            throw error(Response.Status.BAD_REQUEST, "下書きが空です");
+        }
+        if (text.length() > MAX_DRAFT_CHARS) {
+            throw error(Response.Status.BAD_REQUEST, "下書きが長すぎます（" + MAX_DRAFT_CHARS + " 文字まで）");
+        }
+        SoapDraftStore.put(getFidPid(servletReq.getRemoteUser(), pid), text);
+        Logger.getLogger("open.dolphin").log(Level.INFO, "SOAP draft received: pid={0} {1}chars", new Object[]{pid, text.length()});
+        return "OK";
+    }
+
+    /**
+     * 預かっている SOAP 下書きを取り出す（取り出すと消える）。下書きがなければ空文字。
+     */
+    @POST
+    @Path("/soapdraft/{pid}/take")
+    @Produces(MediaType.TEXT_PLAIN + ";charset=UTF-8")
+    public String takeSoapDraft(@Context HttpServletRequest servletReq, @PathParam("pid") String pid) {
+        SoapDraftStore.Draft draft = SoapDraftStore.take(getFidPid(servletReq.getRemoteUser(), pid));
+        return draft == null ? "" : draft.text;
     }
 
     private static WebApplicationException error(Response.Status status, String message) {

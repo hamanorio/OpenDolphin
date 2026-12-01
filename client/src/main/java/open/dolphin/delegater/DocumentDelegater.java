@@ -631,6 +631,16 @@ public final class DocumentDelegater extends BusinessDelegater {
         return getEasyText("/ai/summary/" + pid, String.class);
     }
 
+    /**
+     * 診察音声アプリ（medical_scribe）から届いた SOAP 下書きを取り出す（サーバーからは消える）。
+     * @param pid 患者ID
+     * @return 下書き。届いていなければ空文字
+     */
+    public String takeSoapDraft(String pid) throws Exception {
+        String text = postEasyText("/ai/soapdraft/" + pid + "/take", new byte[0], String.class);
+        return text != null ? text : "";
+    }
+
     //-------------------------------------------------------------------------
     
     public List getAppoinmentList(ModuleSearchSpec spec) throws Exception {

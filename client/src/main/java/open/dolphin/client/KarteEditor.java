@@ -501,6 +501,95 @@ public class KarteEditor extends AbstractChartDocument implements IInfoModel, NC
 //s.oh^ 2013/11/26 スクロールバーのリセット
         resetScrollBar();
 //s.oh$
+        if (editable && getContext() != null && getContext().getPatient() != null) {
+            scribeBar = createScribeBar();
+            getUI().add(scribeBar, BorderLayout.NORTH);
+            getUI().revalidate();
+        }
+    }
+
+    /** 診察音声連携のボタン列（編集可能なときだけ。なければ null）。別ウィンドウの EditorFrame が自分の画面に載せる。 */
+    private JPanel scribeBar;
+
+    public JPanel getScribeBar() {
+        return scribeBar;
+    }
+
+    //-------------------------------------------------------------------------
+    // 診察音声 → SOAP 下書き（medical_scribe との連携）
+    //-------------------------------------------------------------------------
+
+    /** medical_scribe（Streamlit）の URL。起動オプション -Ddolphin.scribe.url=... で変更できる。 */
+    private static String scribeUrl() {
+        return System.getProperty("dolphin.scribe.url", "http://localhost:8501/");
+    }
+
+    private JPanel createScribeBar() {
+        final ResourceBundle bundle = ClientContext.getMyBundle(KarteEditor.class);
+        JButton openBtn = new JButton(bundle.getString("scribe.open"));
+        openBtn.setToolTipText(bundle.getString("scribe.open.tooltip"));
+        openBtn.addActionListener(e -> openScribe());
+        final JButton importBtn = new JButton(bundle.getString("scribe.import"));
+        importBtn.setToolTipText(bundle.getString("scribe.import.tooltip"));
+        importBtn.addActionListener(e -> importSoapDraft(importBtn));
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        bar.add(openBtn);
+        bar.add(importBtn);
+        return bar;
+    }
+
+    /** 診察音声アプリを、この患者の ID 付きでブラウザに開く。 */
+    private void openScribe() {
+        String pid = getContext().getPatient().getPatientId();
+        String url = scribeUrl() + (scribeUrl().contains("?") ? "&" : "?") + "pid=" + pid;
+        try {
+            Desktop.getDesktop().browse(new java.net.URI(url));
+        } catch (Exception ex) {
+            ResourceBundle bundle = ClientContext.getMyBundle(KarteEditor.class);
+            JOptionPane.showMessageDialog(getContext().getFrame(),
+                    MessageFormat.format(bundle.getString("scribe.error.open"), url, ex.getMessage()),
+                    bundle.getString("scribe.open"), JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** 届いている SOAP 下書きを、SOA 欄の末尾に追記する（保存は通常どおり医師が行う）。 */
+    private void importSoapDraft(final JButton button) {
+        final ResourceBundle bundle = ClientContext.getMyBundle(KarteEditor.class);
+        final String pid = getContext().getPatient().getPatientId();
+        button.setEnabled(false);
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                return new DocumentDelegater().takeSoapDraft(pid);
+            }
+
+            @Override
+            protected void done() {
+                button.setEnabled(true);
+                String draft;
+                try {
+                    draft = get();
+                } catch (Exception ex) {
+                    String msg = String.valueOf(ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage());
+                    JOptionPane.showMessageDialog(getContext().getFrame(),
+                            bundle.getString("scribe.error.import") + "\n(" + msg + ")",
+                            bundle.getString("scribe.import"), JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                if (draft == null || draft.trim().isEmpty()) {
+                    JOptionPane.showMessageDialog(getContext().getFrame(),
+                            bundle.getString("scribe.none"),
+                            bundle.getString("scribe.import"), JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                JTextPane pane = soaPane.getTextPane();
+                int len = pane.getDocument().getLength();
+                pane.setCaretPosition(len);
+                String head = len > 0 ? "\n" : "";
+                pane.replaceSelection(head + bundle.getString("scribe.header") + "\n" + draft.trim() + "\n");
+                pane.requestFocusInWindow();
+            }
+        }.execute();
     }
 
     @Override

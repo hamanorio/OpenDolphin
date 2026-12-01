@@ -537,7 +537,7 @@ public class EditorFrame extends AbstractMainTool implements Chart {
             mediator.enabledAction(GUIConst.ACTION_NEW_DOCUMENT, false);
         }
 
-        content.add(scroller, BorderLayout.CENTER);
+        setCenter(scroller);
         frame.getContentPane().setLayout(new BorderLayout(0, 7));
         frame.getContentPane().add(content, BorderLayout.CENTER);
         frame.getContentPane().add((JPanel) statusPanel, BorderLayout.SOUTH);
@@ -660,13 +660,31 @@ public class EditorFrame extends AbstractMainTool implements Chart {
             mediator.enabledAction(GUIConst.ACTION_NEW_KARTE, false);
             mediator.enabledAction(GUIConst.ACTION_NEW_DOCUMENT, false);
             mode = EditorMode.EDITOR;
-            content.remove(scroller);
             //scroller = new JScrollPane(editor.getUI());
             //scroller.getVerticalScrollBar().setUnitIncrement(16);
             scroller = editor.getScroller();
-            content.add(scroller, BorderLayout.CENTER);
+            setCenter(scroller);
             getFrame().validate();
         }
+    }
+
+    /** 中央の表示部品（エディタの時は、診察音声連携のボタン列を上に付ける） */
+    private JComponent centerComp;
+
+    private void setCenter(JComponent sp) {
+        if (centerComp != null) {
+            content.remove(centerComp);
+        }
+        JPanel bar = (mode == EditorMode.EDITOR && editor != null) ? editor.getScribeBar() : null;
+        if (bar != null) {
+            JPanel p = new JPanel(new BorderLayout());
+            p.add(bar, BorderLayout.NORTH);
+            p.add(sp, BorderLayout.CENTER);
+            centerComp = p;
+        } else {
+            centerComp = sp;
+        }
+        content.add(centerComp, BorderLayout.CENTER);
     }
 
     @Override
