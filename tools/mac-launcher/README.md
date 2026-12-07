@@ -17,7 +17,7 @@
 
 ## スクリプトの処理内容
 
-1. **二重起動チェック** — クライアントがすでに起動していれば、ウィンドウを前面に出して終了します。
+1. **二重起動チェック** — クライアントがすでに起動していれば、ウィンドウを前面に出し、書き起こしアプリ（手順6）だけ確認して終了します。
 2. **Docker Desktop の起動** — 停止していれば `open -a Docker` で起動し、最大約2分待ちます。
 3. **コンテナの起動** — 停止しているものだけを次の順で `docker start` します。
 
@@ -38,6 +38,20 @@
 
    ログは `/tmp/opendolphin-client.log` に出力されます。
 
+6. **書き起こしアプリの起動** — `~/claude_exe/medical_scribe` の Streamlit アプリを `http://localhost:8501/` で起動します
+   （すでに起動していればスキップ）。
+
+   ```bash
+   cd ~/claude_exe/medical_scribe
+   DOLPHIN_PASSWORD=admin .venv/bin/streamlit run app.py --server.port 8501 --server.headless true
+   ```
+
+   - ログは `/tmp/medical_scribe.log` に出力されます。
+   - `DOLPHIN_PASSWORD` は「Dolphinに送る」で使う Dolphin のパスワードです。環境変数で別の値を指定すればそちらが使われます。
+   - AmiVoice の APIキーはアプリのサイドバーで入力します。
+   - Dolphin のカルテ画面「診察音声からSOAP」ボタンからも開けます。
+   - 起動しない場合は `NO_SCRIBE=1 ./start-opendolphin.command` で実行します。
+
 ## 注意点
 
 - **引数 `dolphin` は必須です。** 引数なしで起動すると i18n モードになり、接続先が `http://localhost`（ポート80）に固定されるため、
@@ -50,9 +64,9 @@
 
 - **WebORCA**：ブラウザで http://localhost:8000
 - **AI要約**（サマリータブ「AI要約」）：ホストで Ollama を起動（`ollama serve`、モデル `gpt-oss:20b`）
-- **診察音声からSOAP**：`~/claude_exe/medical_scribe` の Streamlit アプリを `localhost:8501` で起動
 
 ## 停止
 
 - クライアント：メニューから終了（または `pkill -f OpenDolphin.jar`）
+- 書き起こしアプリ：`pkill -f 'streamlit run app.py'`
 - コンテナ：`docker stop orca-pvt-bridge dolphin-server orca dolphin-db`
